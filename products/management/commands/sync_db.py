@@ -60,7 +60,6 @@ class Command(BaseCommand):
                             is_new = product is None
                             if is_new:
                                 product = Product()
-                                print(product)
                             changed_fields = [
                                 name for name, value in values.items()
                                 if getattr(product, name) != value
@@ -120,7 +119,7 @@ class Command(BaseCommand):
         values = {name: row[name].strip() for name in required_columns}
         missing_values = sorted(
             name for name, value in values.items()
-            if name != "category" and not value
+            if not value
         )
         if missing_values:
             raise ValidationError(
@@ -139,6 +138,6 @@ class Command(BaseCommand):
         if availability not in {"true", "false"}:
             raise ValidationError("Availability must be True or False.")
         values["availability"] = availability == "true"
-        values["category"] = values["category"] or None
+        values["category"] = values["category"]
 
         return values

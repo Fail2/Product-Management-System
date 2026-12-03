@@ -10,7 +10,7 @@ class Product(models.Model):
     availability = models.BooleanField(default=False)
     product_url = models.URLField(max_length=500)
     image_url = models.URLField(max_length=500)
-    category = models.CharField(max_length=50, null=True, blank=True)
+    category = models.CharField(max_length=50)
 
     class Meta:
         constraints = [
