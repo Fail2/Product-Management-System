@@ -1,0 +1,52 @@
+{% extends "products/base.html" %}
+{% block title %}Product library{% endblock %}
+{% block content %}
+<section aria-labelledby="library-heading">
+    <div class="mb-9 flex flex-wrap items-end justify-between gap-5">
+        <div>
+            <p class="mb-3 text-sm font-semibold uppercase tracking-widest text-indigo-600">Your collection</p>
+            <h1 id="library-heading" class="text-3xl font-bold tracking-tight sm:text-4xl">Product library</h1>
+            <p class="mt-3 max-w-xl leading-relaxed text-slate-600">A home for every title. Browse your collection and keep product details up to date.</p>
+        </div>
+        <p class="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600">{{ products|length }} product{{ products|length|pluralize }}</p>
+    </div>
+    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {% for product in products %}
+        <article aria-labelledby="product-{{ product.pk }}" class="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+            <div class="relative flex h-60 items-center justify-center bg-slate-100 p-6">
+                <span class="absolute inset-0 flex items-center justify-center text-sm text-slate-500">Cover unavailable</span>
+                <img src="{{ product.image_url }}" alt="Cover of {{ product.title }}" loading="lazy" onerror="this.hidden = true" class="relative h-full max-w-full object-contain drop-shadow-lg">
+            </div>
+            <div class="flex flex-1 flex-col p-5">
+                <div class="mb-3 flex flex-wrap items-center gap-2 text-sm">
+                    <span class="max-w-full break-words rounded-md bg-indigo-50 px-2.5 py-1 font-medium text-indigo-700">{{ product.category|default:"Uncategorized" }}</span>
+                    {% if product.availability %}
+                    <span class="rounded-md bg-emerald-50 px-2.5 py-1 font-medium text-emerald-800">In stock</span>
+                    {% else %}
+                    <span class="rounded-md bg-slate-100 px-2.5 py-1 font-medium text-slate-600">Out of stock</span>
+                    {% endif %}
+                </div>
+                <h2 id="product-{{ product.pk }}" class="break-words text-lg leading-snug font-semibold">{{ product.title }}</h2>
+                <dl class="mt-4"><dt class="text-sm text-slate-500">Price</dt><dd class="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{{ product.price|floatformat:2 }}</dd></dl>
+                <a href="{{ product.product_url }}" target="_blank" rel="noopener noreferrer" class="mt-4 w-fit rounded text-sm font-medium text-indigo-700 underline decoration-indigo-200 underline-offset-4 hover:decoration-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600">View source product<span class="sr-only"> for {{ product.title }} (opens in a new tab)</span></a>
+                <div class="mt-auto pt-5">
+                    <div class="flex gap-2 border-t border-slate-100 pt-4">
+                        <a href="{% url 'products:product_update' product.pk %}" class="flex-1 rounded-lg bg-indigo-600 px-3 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">Edit<span class="sr-only"> {{ product.title }}</span></a>
+                        <form method="post" action="{% url 'products:product_delete' product.pk %}" onsubmit="return confirm('Delete this product? This action cannot be undone.');" class="flex-1">
+                            {% csrf_token %}
+                            <button type="submit" class="w-full cursor-pointer rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">Delete<span class="sr-only"> {{ product.title }}</span></button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </article>
+        {% empty %}
+        <div class="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-20 text-center">
+            <span aria-hidden="true" class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-2xl text-indigo-600">▤</span>
+            <h2 class="mt-5 text-xl font-semibold">Your library is waiting</h2>
+            <p class="mx-auto mt-2 max-w-md leading-relaxed text-slate-500">No products available yet. Once your collection is imported, you’ll find every title here.</p>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

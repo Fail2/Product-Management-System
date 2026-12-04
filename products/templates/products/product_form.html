@@ -1,0 +1,45 @@
+{% extends "products/base.html" %}
+{% block title %}Edit product{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl">
+    <a href="{% url 'products:product_list' %}" class="rounded text-sm font-medium text-indigo-700 underline underline-offset-4 hover:text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600">Back to library</a>
+    <div class="mt-7 mb-8">
+        <p class="mb-3 text-sm font-semibold uppercase tracking-widest text-indigo-600">Product details</p>
+        <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Edit product</h1>
+        <p class="mt-3 break-words leading-relaxed text-slate-600">Update the details for <span class="font-medium text-slate-900">{{ form.instance.title }}</span>.</p>
+    </div>
+    <form method="post" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        {% csrf_token %}
+        <div class="space-y-6 p-5 sm:p-8">
+            <p class="text-sm text-slate-500">Fields marked <span class="text-rose-600">*</span> are required.</p>
+            {% if form.errors %}
+            <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-900">
+                <p class="font-semibold">Please check your changes.</p>
+                <p class="mt-1 text-sm">Correct the errors below and save again.</p>
+                {% for error in form.non_field_errors %}<p class="mt-2 text-sm">{{ error }}</p>{% endfor %}
+            </div>
+            {% endif %}
+            {% for field in form %}
+            <div class="[&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:rounded-lg [&_input:not([type=checkbox])]:border [&_input:not([type=checkbox])]:border-slate-300 [&_input:not([type=checkbox])]:bg-white [&_input:not([type=checkbox])]:px-3 [&_input:not([type=checkbox])]:py-3 [&_input:not([type=checkbox])]:text-base [&_input:focus]:outline-2 [&_input:focus]:outline-indigo-600 [&_input[type=checkbox]]:h-5 [&_input[type=checkbox]]:w-5 [&_input[type=checkbox]]:accent-indigo-600">
+                {% if field.field.widget.input_type == 'checkbox' %}
+                <div class="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    {{ field }}
+                    <label for="{{ field.id_for_label }}" class="cursor-pointer text-sm font-semibold">{{ field.label }}</label>
+                </div>
+                {% else %}
+                <label for="{{ field.id_for_label }}" class="mb-2 block text-sm font-semibold">{{ field.label }}{% if field.field.required %} <span class="text-rose-600" aria-hidden="true">*</span>{% endif %}</label>
+                {{ field }}
+                {% endif %}
+                {% if field.help_text %}<p class="mt-2 text-sm text-slate-500" id="{{ field.id_for_label }}_helptext">{{ field.help_text }}</p>{% endif %}
+                {% for error in field.errors %}<p class="mt-2 text-sm font-medium text-rose-700" id="{{ field.id_for_label }}_error">{{ error }}</p>{% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+        <div class="flex flex-col-reverse gap-3 border-t border-slate-200 bg-slate-50 px-5 py-5 sm:flex-row sm:justify-end sm:px-8">
+            <a href="{% url 'products:product_list' %}" class="rounded-lg border border-slate-300 bg-white px-5 py-3 text-center text-sm font-semibold text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-600">Cancel</a>
+            <button type="submit" class="cursor-pointer rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">Save changes</button>
+        </div>
+    </form>
+    <p class="mt-5 text-sm leading-relaxed text-slate-500">A later CSV sync restores imported values. Changing the product URL may create a separate record on the next sync.</p>
+</div>
+{% endblock %}
