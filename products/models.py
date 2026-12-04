@@ -1,6 +1,7 @@
 from django.core.validators import MinValueValidator
 from decimal import Decimal
 from django.db import models
+from django.forms import ModelForm
 from django.db.models import CheckConstraint, Q, UniqueConstraint
 # Create your models here.
 
@@ -20,3 +21,9 @@ class Product(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class ProductForm(ModelForm):
+    class Meta:
+        model = Product
+        fields = "__all__"

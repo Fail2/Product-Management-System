@@ -138,6 +138,5 @@ class Command(BaseCommand):
         if availability not in {"true", "false"}:
             raise ValidationError("Availability must be True or False.")
         values["availability"] = availability == "true"
-        values["category"] = values["category"]
 
         return values

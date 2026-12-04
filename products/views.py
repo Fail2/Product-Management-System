@@ -1,3 +1,41 @@
-from django.shortcuts import render
-
+from django.shortcuts import render, redirect
+from products.models import Product, ProductForm
+from django.contrib import messages
+from django.views.decorators.http import require_http_methods
 # Create your views here.
+
+@require_http_methods(["GET"])
+def get_products(request):
+    products = Product.objects.order_by("title","pk")
+    return render(request, 'products/product_list.html', {'products':products})
+
+@require_http_methods(["GET", "POST"])
+def update_product_details(request, product_id):
+    try:
+        product = Product.objects.get(pk=product_id)
+        if request.method == "POST":
+            form = ProductForm(request.POST,instance=product)
+            if form.is_valid():
+                form.save()
+                title = form.cleaned_data['title']
+                messages.success(request, f"{title} updated successfully")
+                return redirect("products:product_list")
+        elif request.method == "GET":
+            form = ProductForm(instance=product)
+    except Product.DoesNotExist:
+        messages.error(request, "Product not found or already deleted.")
+        return redirect("products:product_list")
+    
+    return render(request, "products/product_form.html",{"form": form})
+
+@require_http_methods(["POST"])
+def delete_product(request, product_id):
+    try:
+        product = Product.objects.get(pk=product_id)
+        title = product.title
+        product.delete()
+        messages.success(request, f"{title} deleted successfully")
+    except Product.DoesNotExist:
+        messages.error(request, "Product not found or already deleted.")
+
+    return redirect("products:product_list")
