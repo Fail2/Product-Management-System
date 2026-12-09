@@ -1,6 +1,5 @@
 import csv
 from collections import Counter
-from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -38,7 +37,8 @@ class Command(BaseCommand):
 
                 required_columns = {
                     "title", "price", "availability", "product_url", "image_url",
-                    "category",
+                    "category", "rating", "description", "upc", "product_type",
+                    "price_excl_tax", "price_incl_tax", "tax", "number_of_reviews",
                 }
                 missing_columns = required_columns - set(headers)
 
@@ -119,24 +119,11 @@ class Command(BaseCommand):
         values = {name: row[name].strip() for name in required_columns}
         missing_values = sorted(
             name for name, value in values.items()
-            if not value
+            if not value and not Product._meta.get_field(name).blank
         )
         if missing_values:
             raise ValidationError(
                 "Missing required values: " + ", ".join(missing_values)
             )
-
-        try:
-            price = Decimal(values["price"])
-        except InvalidOperation as error:
-            raise ValidationError("Price must be a valid decimal number.") from error
-        if not price.is_finite():
-            raise ValidationError("Price must be finite.")
-        values["price"] = price
-
-        availability = values["availability"].lower()
-        if availability not in {"true", "false"}:
-            raise ValidationError("Availability must be True or False.")
-        values["availability"] = availability == "true"
 
         return values
