@@ -24,6 +24,15 @@ def get_products(request):
 
     return render(request, 'products/product_list.html', {'products':current_products, 'categories':categories, 'category':category})
 
+@require_http_methods(["GET"])
+def product_details(request, product_id):
+    try:
+        product = Product.objects.get(pk=product_id)
+    except Product.DoesNotExist:
+        messages.error(request, "Product not found or already deleted.")
+        return redirect("products:product_list")
+    return render(request, 'products/product_details.html',{'product':product})
+
 @require_http_methods(["GET", "POST"])
 def update_product_details(request, product_id):
     try:
