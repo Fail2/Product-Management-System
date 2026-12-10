@@ -1,13 +1,28 @@
 from django.shortcuts import render, redirect
 from products.models import Product, ProductForm
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.views.decorators.http import require_http_methods
 # Create your views here.
 
 @require_http_methods(["GET"])
 def get_products(request):
+    category = request.GET.get("category", "")
+    page_num = request.GET.get("page", "")
+
     products = Product.objects.order_by("title","pk")
-    return render(request, 'products/product_list.html', {'products':products})
+    categories = (
+        Product.objects.order_by("category")
+        .values_list("category", flat=True)
+        .distinct()
+    )
+    if category:
+        products = products.filter(category=category)
+
+    paginator = Paginator(products, 20)
+    current_products = paginator.get_page(page_num)
+
+    return render(request, 'products/product_list.html', {'products':current_products, 'categories':categories, 'category':category})
 
 @require_http_methods(["GET", "POST"])
 def update_product_details(request, product_id):
