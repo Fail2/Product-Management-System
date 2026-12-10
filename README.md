@@ -1,20 +1,23 @@
 # Django Product Management System
 
-A Django application that synchronizes book product data from a Scrapy-generated CSV file into SQLite. Users can browse products, edit their details, and delete individual records through a responsive web interface.
+A Django book catalog that scrapes [Books to Scrape](https://books.toscrape.com/), exports book details to CSV, and synchronizes the records into SQLite. Users can browse books by category, open detailed product pages, edit core details, and delete individual records.
 
 ## Features
 
-- Import products dynamically from a CSV file using a custom `sync_db` management command.
-- Create new records and update existing records, matching by unique product URL.
-- Run synchronization repeatedly without creating duplicates for unchanged URLs.
-- Validate CSV records and report created, updated, unchanged, and skipped counts.
-- Browse product cards ordered by title and primary key.
-- Display product images, titles, prices, availability, categories, and source links.
-- Edit all six product fields through a prefilled Django ModelForm.
-- Delete a selected product after browser confirmation using a CSRF-protected POST form.
-- Display success/error notifications, form validation errors, an empty state, and image fallbacks.
+- Discover categories and randomly select **20 distinct categories** per scrape.
+- Scrape every listing page and each unique book's details within those categories. There is no separate sample of 20 homepage books.
+- Deduplicate scraped books by product URL and, when available, UPC.
+- Export 14 consistent CSV columns, preserving source prices, stock text, and rating words.
+- Import new records, update changed records, and count unchanged/skipped records without duplicating matching product URLs.
+- Browse all books or one category, ordered by title and primary key, with **at most 20 books per page**.
+- Navigate with Previous and Next controls; the selected category is preserved between pages.
+- Use a category sidebar on desktop and a fixed hamburger category menu on smaller screens.
+- Open a local details page by clicking a product card. Edit, Delete, and external source links retain their own actions.
+- Display star ratings, full descriptions, product information, missing-data fallbacks, and image-error fallbacks. Rating text on listing cards is available to screen readers.
+- Edit title, price, availability, product URL, image URL, and category through a prefilled ModelForm.
+- Delete a selected product through a CSRF-protected POST form after browser confirmation.
 
-Products are created through CSV synchronization; there is no manual create page.
+Products are created through CSV synchronization; there is no manual create page. Category navigation is the only browsing selection: price, stock, and rating filters are outside the revised scope. Pagination uses Previous/Next rather than numbered page links.
 
 ## Technology used
 
@@ -24,12 +27,13 @@ Products are created through CSV synchronization; there is no manual create page
 | Framework | Django; the current lockfile pins version 6.1.3 |
 | Environment and dependencies | uv, `pyproject.toml`, and `uv.lock` |
 | Database | SQLite through the Django ORM |
+| Scraping | Requests and Beautiful Soup with Python’s built-in HTML parser; lxml is also declared as a dependency |
 | Templates | Django Template Language and HTML |
 | Forms | Django ModelForm, currently defined in `products/models.py` |
 | Styling | Tailwind CSS v4 Play CDN, with no Node build step or custom CSS file |
-| Browser interactions | JavaScript delete confirmation, notification dismissal, and image fallback |
+| Browser interactions | Native details/summary hamburger menu with JavaScript dismissal, delete confirmation, notifications, and image fallback |
 
-Tailwind and remote book images require internet access. The Play CDN is intended for development, which matches this assignment's local setup. Prices are displayed without assuming a currency.
+Scraping, Tailwind, and remote book images require internet access. Tailwind Play CDN is intended for development. Prices retain their scraped currency symbols, such as `£16.85`.
 
 ## Project structure
 
@@ -58,15 +62,14 @@ Tailwind and remote book images require internet access. The Play CDN is intende
     ├── urls.py
     ├── tests.py
     ├── migrations/
-    │   ├── __init__.py
-    │   ├── 0001_initial.py
-    │   └── 0002_alter_product_category.py
     ├── management/
     │   └── commands/
+    │       ├── scrap_books.py
     │       └── sync_db.py
     └── templates/products/
         ├── base.html
         ├── product_list.html
+        ├── product_details.html
         └── product_form.html
 ```
 
@@ -83,10 +86,11 @@ uv --version
 ```
 
 ### 2. Open the project directory
-```
+
+```bash
 git clone https://github.com/Fail2/Product-Management-System
 cd Product-Management-System
-```   
+```
 
 Clone or download this repository, then open a terminal in its root directory—the directory containing `manage.py` and `pyproject.toml`. Run all commands below from there.
 
@@ -115,7 +119,19 @@ uv run python manage.py makemigrations
 uv run python manage.py migrate
 ```
 
-### 5. Synchronize the CSV dataset
+### 5. Obtain and synchronize the CSV dataset
+
+To use the existing committed dataset, skip scraping and run `sync_db` below.
+
+To collect a fresh dataset first:
+
+```bash
+uv run python manage.py scrap_books
+```
+
+This selects 20 random categories, follows their pagination, and exports their book records to `data/scrapy_data.csv`. The selected categories and resulting book count can vary between runs. A successful export replaces the previous CSV; it does not modify the database.
+
+Then import the CSV:
 
 ```bash
 uv run python manage.py sync_db
@@ -133,30 +149,42 @@ Open [http://127.0.0.1:8000/products/](http://127.0.0.1:8000/products/).
 
 Stop the server with `Ctrl+C`.
 
-## CSV location and format
+## CSV location, format, and model
 
-The supplied dataset is [data/scrapy_data.csv](data/scrapy_data.csv), containing **35 product records**. The command resolves this path relative to Django's `BASE_DIR`.
+Both management commands resolve [data/scrapy_data.csv](data/scrapy_data.csv) relative to Django's `BASE_DIR`. The record count depends on the randomly selected categories; it is not fixed at 35 or 20 books.
 
-Required header:
+All 14 headers are required, even when an optional field value is empty:
 
 ```csv
-title,price,availability,product_url,image_url,category
+title,price,availability,rating,product_url,image_url,category,description,upc,product_type,price_excl_tax,price_incl_tax,tax,number_of_reviews
 ```
 
-The importer reads UTF-8 CSV, including files with a UTF-8 byte order mark, using Python's `csv.DictReader`.
+One `Product` model stores every book; category names are stored directly on products. The sidebar uses an alphabetical query for distinct category names represented in the database.
 
-| Field | Current validation |
-|---|---|
-| `title` | Required; up to 255 characters |
-| `price` | Required finite decimal; at least 0.01; up to 10 total digits and 2 decimal places |
-| `availability` | Required CSV text `True` or `False`, case-insensitive; stored as a boolean |
-| `product_url` | Required valid URL; up to 500 characters; unique database constraint |
-| `image_url` | Required valid URL; up to 500 characters |
-| `category` | Required; up to 50 characters |
+| Field | Model type / maximum length | May be empty on import? |
+|---|---|---|
+| `title` | CharField / 255 | No |
+| `price` | CharField / 50 | No |
+| `availability` | CharField / 255 | No |
+| `rating` | CharField / 10 | Yes |
+| `product_url` | URLField / 500, unique constraint | No |
+| `image_url` | URLField / 500 | No |
+| `category` | CharField / 100 | No |
+| `description` | TextField | Yes |
+| `upc` | CharField / 32 | Yes |
+| `product_type` | CharField / 50 | Yes |
+| `price_excl_tax` | CharField / 50 | Yes |
+| `price_incl_tax` | CharField / 50 | Yes |
+| `tax` | CharField / 50 | Yes |
+| `number_of_reviews` | CharField / 20 | Yes |
 
-The importer strips surrounding whitespace. Quote values containing commas according to standard CSV rules. Do not hardcode product records in Python or templates.
+Prices remain text such as `£16.85`; availability remains text such as `In stock (3 available)`; ratings remain `One`, `Two`, `Three`, `Four`, or `Five`. Reviews and tax also retain their source text, including zero values. The importer does not convert these fields to decimals or booleans. Stock badges use a case-insensitive check for the text `in stock`.
 
-Missing or duplicate required headers cause the command to fail. Invalid records and repeated valid product URLs are skipped with line information; the first successfully processed occurrence of a URL wins. Each row is handled in its own database transaction. A fatal database error stops the command, while earlier completed rows remain saved.
+The scraper guards missing HTML elements, reports missing required data, uses request timeouts and HTTP status checks, and reports failures through Django `CommandError`. Unicode line/paragraph separators are replaced with spaces during text extraction. Optional missing details use empty values.
+
+CSV is written with UTF-8 encoding, fixed headers, and `newline=''` using `csv.DictWriter`. The importer uses `csv.DictReader`, accepts a UTF-8 byte order mark, strips surrounding whitespace, and validates records through the model, including URL format and maximum lengths.
+
+Missing/duplicate headers cause the import command to fail. Invalid records, malformed row lengths, and repeated valid product URLs are skipped with line information; the first successfully processed occurrence of a URL wins. Each imported row has its own database transaction. A fatal database error stops the command while earlier completed rows remain saved.
 
 ## Synchronization strategy
 
@@ -187,13 +215,24 @@ For a valid dataset already synchronized, the second run should create and updat
 | URL | Methods | URL name | Functionality |
 |---|---|---|---|
 | `/products/` | GET | `products:product_list` | List products |
+| `/products/<product_id>/details/` | GET | `products:product_details` | Show book description and complete product information |
 | `/products/<product_id>/update/` | GET, POST | `products:product_update` | Display and submit the edit form |
 | `/products/<product_id>/delete/` | POST | `products:product_delete` | Delete the selected product |
+
+Category and page selections use GET query parameters. Examples:
+
+```text
+/products/?category=Mystery
+/products/?category=Mystery&page=2
+/products/?page=2
+```
+
+Selecting another category resets the page. Invalid nonnumeric page values use page 1; out-of-range page numbers use the last page. Unknown categories show an empty state.
+
+Click a card's image, text, or background to open its local details page. The details page's **Back to library** link returns to page 1 of that book's category. It does not use browser history or preserve the originating page. The external source link opens the original website in a new tab.
 
 Use **Edit** on a card to open its prefilled form. Invalid submissions redisplay the form with errors; a successful submission redirects to the library with a success notification.
 
 Use **Delete** to open the browser confirmation dialog. Cancel leaves the record unchanged. Confirm submits the POST form, deletes the selected record, and redirects to the library.
 
 Missing product IDs currently redirect to the library with an error notification. Unsupported HTTP methods return 405. Forms use normal server rendering and redirects, so submissions reload the page; they do not use a JSON/fetch workflow.
-
-
