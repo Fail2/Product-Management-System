@@ -1,6 +1,5 @@
 from django.db import models
 from django.db.models import UniqueConstraint
-from django.forms import ModelForm
 
 
 class Product(models.Model):
@@ -26,16 +25,3 @@ class Product(models.Model):
 
     def __str__(self):
         return self.title
-
-
-class ProductForm(ModelForm):
-    class Meta:
-        model = Product
-        fields = [
-            "title",
-            "price",
-            "availability",
-            "product_url",
-            "image_url",
-            "category",
-        ]

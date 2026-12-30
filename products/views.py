@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect
-from products.models import Product, ProductForm
+from products.forms import ProductForm
+from products.models import Product
 from accounts.decorators import admin_or_superuser_required
 from django.contrib import messages
 from django.core.paginator import Paginator
