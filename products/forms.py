@@ -21,6 +21,12 @@ class ProductCommentForm(forms.ModelForm):
     class Meta:
         model = ProductComment
         fields = ["content"]
+        widgets = {
+            "content": forms.Textarea(attrs={
+                "rows": 3,
+                "class": "w-full rounded-lg border border-slate-300 p-3 focus:ring-2 focus:ring-indigo-500",
+            }),
+        }
 
     def __init__(self, *args, user, product, **kwargs):
         super().__init__(*args, **kwargs)
