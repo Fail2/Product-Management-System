@@ -53,7 +53,7 @@
     <section id="comments" aria-labelledby="comments-heading" class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
         <h2 id="comments-heading" class="text-xl font-semibold">Comments</h2>
         {% if comment_form %}
-        <form method="post" action="{% url 'products:comment_create' product.pk %}#comments" class="mt-4 space-y-3">
+        <form id="comment-form" method="post" action="{% url 'products:comment_create' product.pk %}?page={{ discussions.number }}#comments" class="mt-4 space-y-3">
             {% csrf_token %}
             {{ comment_form.parent_id }}
             {% if comment_form.errors %}
@@ -63,17 +63,82 @@
                 {{ comment_form.content.errors }}
             </div>
             {% endif %}
-            <label for="{{ comment_form.content.id_for_label }}" class="block font-medium">
-                {% if comment_form.parent_id.value %}Your reply{% else %}Write a comment{% endif %}
+            <label id="comment-label" for="{{ comment_form.content.id_for_label }}" class="block font-medium">
+                {% if comment_form.instance.parent_id %}Replying to {{ comment_form.instance.parent.user.username }}{% else %}Write a comment{% endif %}
             </label>
             {{ comment_form.content }}
             <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700">
                 {% if comment_form.parent_id.value %}Post reply{% else %}Post comment{% endif %}
             </button>
+            <button type="button" id="cancel-reply" class="ml-3 text-sm font-semibold text-slate-600 hover:underline"
+                    {% if not comment_form.parent_id.value %}hidden{% endif %}>Cancel reply</button>
         </form>
         {% else %}
         <p class="mt-3"><a class="font-semibold text-indigo-700 underline" href="{% url 'login' %}?next={{ request.path|urlencode }}%23comments">Log in</a> to join the discussion.</p>
         {% endif %}
+        <div class="mt-6 divide-y divide-slate-200 border-t border-slate-200">
+            {% for comment in discussions %}
+            <div id="thread-{{ comment.pk }}" class="pb-3">
+                {% include "products/_comment.html" %}
+                {% if comment.reply_count %}
+                <details data-url="{% url 'products:comment_replies' product.pk comment.pk %}">
+                    <summary class="cursor-pointer text-sm font-semibold text-indigo-700">
+                        View {{ comment.reply_count }} repl{{ comment.reply_count|pluralize:"y,ies" }}
+                    </summary>
+                    <div aria-live="polite" class="ml-2 mt-2 divide-y divide-slate-100 border-l-2 border-indigo-100 pl-4 sm:ml-6"></div>
+                </details>
+                {% endif %}
+            </div>
+            {% empty %}
+            <p class="py-5 text-slate-500">No comments yet. Start the discussion.</p>
+            {% endfor %}
+        </div>
+        {% if discussions.has_other_pages %}
+        <nav aria-label="Comment pages" class="mt-4 flex flex-wrap items-center justify-center gap-4 text-sm">
+            {% if discussions.has_previous %}
+            <a class="text-indigo-700 underline" href="?page={{ discussions.previous_page_number }}#comments">Previous</a>
+            {% endif %}
+            <span>Page {{ discussions.number }} of {{ discussions.paginator.num_pages }}</span>
+            {% if discussions.has_next %}
+            <a class="text-indigo-700 underline" href="?page={{ discussions.next_page_number }}#comments">Next</a>
+            {% endif %}
+        </nav>
+        {% endif %}
     </section>
 </div>
+<script>
+    const comments = document.getElementById("comments");
+    const form = document.getElementById("comment-form");
+    if (form) {
+        // Delegation also covers reply buttons loaded after the page opens.
+        comments.addEventListener("click", (event) => {
+            const reply = event.target.closest("[data-reply]");
+            if (!reply && event.target.id !== "cancel-reply") return;
+            form.elements.parent_id.value = reply ? reply.dataset.reply : "";
+            document.getElementById("comment-label").textContent = reply
+                ? "Replying to " + reply.dataset.author : "Write a comment";
+            form.querySelector('[type="submit"]').textContent = reply ? "Post reply" : "Post comment";
+            document.getElementById("cancel-reply").hidden = !reply;
+            form.elements.content.focus();
+        });
+    }
+
+    for (const thread of comments.querySelectorAll("details[data-url]")) {
+        thread.addEventListener("toggle", async () => {
+            if (!thread.open || thread.dataset.loaded) return;
+            const panel = thread.querySelector("div");
+            thread.dataset.loaded = "true";
+            panel.textContent = "Loading replies…";
+            try {
+                const response = await fetch(thread.dataset.url);
+                if (!response.ok) throw new Error(response.status);
+                panel.innerHTML = await response.text();
+            } catch {
+                delete thread.dataset.loaded;
+                panel.textContent = "Could not load replies. Close and reopen to retry.";
+            }
+        });
+        if (location.hash === "#" + thread.parentElement.id) thread.open = true;
+    }
+</script>
 {% endblock %}

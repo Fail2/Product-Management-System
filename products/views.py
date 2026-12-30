@@ -2,13 +2,14 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
+from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.decorators import admin_or_superuser_required
 from products.forms import ProductCommentForm, ProductForm
-from products.models import Product
+from products.models import Product, ProductComment
 
 
 @require_http_methods(["GET"])
@@ -43,11 +44,31 @@ def product_details(request, product_id):
 def _render_product_details(request, product, comment_form=None):
     if comment_form is None and request.user.is_authenticated:
         comment_form = ProductCommentForm(user=request.user, product=product)
+    discussions = (
+        product.comments.filter(parent__isnull=True)
+        .select_related("user")
+        .annotate(reply_count=Count("thread_replies"))
+        .order_by("-created_at", "-pk")
+    )
+    page = Paginator(discussions, 20).get_page(request.GET.get("page"))
     return render(
         request,
         "products/product_details.html",
-        {"product": product, "comment_form": comment_form},
+        {"product": product, "comment_form": comment_form, "discussions": page},
     )
+
+
+@require_http_methods(["GET"])
+def comment_replies(request, product_id, root_id):
+    root = get_object_or_404(
+        ProductComment, pk=root_id, product_id=product_id, parent__isnull=True
+    )
+    replies = (
+        root.thread_replies.filter(product_id=product_id)
+        .select_related("user", "parent__user")
+        .order_by("created_at", "pk")
+    )
+    return render(request, "products/_comment_replies.html", {"replies": replies})
 
 
 @require_POST
@@ -58,13 +79,18 @@ def create_comment(request, product_id):
     if form.is_valid():
         try:
             with transaction.atomic():
-                form.save()
+                comment = form.save()
         except IntegrityError:
             # The target may have been deleted after validation.
             form.add_error(None, "Could not post. Refresh the discussion and try again.")
         else:
             messages.success(request, "Comment posted.")
-            return redirect(reverse("products:product_details", args=[product.pk]) + "#comments")
+            url = reverse("products:product_details", args=[product.pk])
+            if comment.root_id:
+                page = request.GET.get("page", "1")
+                page = page if page.isdecimal() else "1"
+                return redirect(f"{url}?page={page}#thread-{comment.root_id}")
+            return redirect(url + "#comments")
 
     return _render_product_details(request, product, form)
 

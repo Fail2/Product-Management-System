@@ -1,0 +1,14 @@
+<article id="comment-{{ comment.pk }}" class="py-4">
+    <header class="flex flex-wrap items-baseline gap-x-3">
+        <strong class="break-all text-slate-900">{{ comment.user.username }}</strong>
+        <time class="text-sm text-slate-500" datetime="{{ comment.created_at|date:'c' }}">{{ comment.created_at|date:"M j, Y · H:i" }}</time>
+    </header>
+    {% if comment.parent_id %}
+    <a href="#comment-{{ comment.parent_id }}" class="text-sm text-indigo-700 hover:underline">Replying to {{ comment.parent.user.username }}</a>
+    {% endif %}
+    <p class="mt-2 whitespace-pre-wrap break-words text-slate-700">{{ comment.content }}</p>
+    {% if user.is_authenticated %}
+    <button type="button" data-reply="{{ comment.pk }}" data-author="{{ comment.user.username }}"
+            class="mt-2 cursor-pointer text-sm font-semibold text-indigo-700 hover:underline">Reply</button>
+    {% endif %}
+</article>
