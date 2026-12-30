@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect
 from products.models import Product, ProductForm
+from accounts.decorators import admin_or_superuser_required
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.views.decorators.http import require_http_methods
@@ -34,6 +35,7 @@ def product_details(request, product_id):
     return render(request, 'products/product_details.html',{'product':product})
 
 @require_http_methods(["GET", "POST"])
+@admin_or_superuser_required
 def update_product_details(request, product_id):
     try:
         product = Product.objects.get(pk=product_id)
@@ -53,6 +55,7 @@ def update_product_details(request, product_id):
     return render(request, "products/product_form.html",{"form": form})
 
 @require_http_methods(["POST"])
+@admin_or_superuser_required
 def delete_product(request, product_id):
     try:
         product = Product.objects.get(pk=product_id)
