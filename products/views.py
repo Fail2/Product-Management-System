@@ -1,11 +1,15 @@
-from django.shortcuts import render, redirect
-from products.forms import ProductForm
-from products.models import Product
-from accounts.decorators import admin_or_superuser_required
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.views.decorators.http import require_http_methods
-# Create your views here.
+from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_http_methods, require_POST
+
+from accounts.decorators import admin_or_superuser_required
+from products.forms import ProductCommentForm, ProductForm
+from products.models import Product
+
 
 @require_http_methods(["GET"])
 def get_products(request):
@@ -33,7 +37,37 @@ def product_details(request, product_id):
     except Product.DoesNotExist:
         messages.error(request, "Product not found or already deleted.")
         return redirect("products:product_list")
-    return render(request, 'products/product_details.html',{'product':product})
+    return _render_product_details(request, product)
+
+
+def _render_product_details(request, product, comment_form=None):
+    if comment_form is None and request.user.is_authenticated:
+        comment_form = ProductCommentForm(user=request.user, product=product)
+    return render(
+        request,
+        "products/product_details.html",
+        {"product": product, "comment_form": comment_form},
+    )
+
+
+@require_POST
+@login_required
+def create_comment(request, product_id):
+    product = get_object_or_404(Product, pk=product_id)
+    form = ProductCommentForm(request.POST, user=request.user, product=product)
+    if form.is_valid():
+        try:
+            with transaction.atomic():
+                form.save()
+        except IntegrityError:
+            # The target may have been deleted after validation.
+            form.add_error(None, "Could not post. Refresh the discussion and try again.")
+        else:
+            messages.success(request, "Comment posted.")
+            return redirect(reverse("products:product_details", args=[product.pk]) + "#comments")
+
+    return _render_product_details(request, product, form)
+
 
 @require_http_methods(["GET", "POST"])
 @admin_or_superuser_required
