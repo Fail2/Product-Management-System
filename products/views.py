@@ -1,13 +1,14 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, transaction
 from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
-from accounts.decorators import admin_or_superuser_required
+from accounts.decorators import admin_or_superuser_required, is_admin_or_superuser
 from products.forms import ProductCommentForm, ProductForm
 from products.models import Product, ProductComment
 
@@ -41,6 +42,12 @@ def product_details(request, product_id):
     return _render_product_details(request, product)
 
 
+def _can_delete_comment(user, comment):
+    return is_admin_or_superuser(user) or (
+        user.is_authenticated and user.pk == comment.user_id
+    )
+
+
 def _render_product_details(request, product, comment_form=None):
     if comment_form is None and request.user.is_authenticated:
         comment_form = ProductCommentForm(user=request.user, product=product)
@@ -51,10 +58,17 @@ def _render_product_details(request, product, comment_form=None):
         .order_by("-created_at", "-pk")
     )
     page = Paginator(discussions, 20).get_page(request.GET.get("page"))
+    for comment in page:
+        comment.can_delete = _can_delete_comment(request.user, comment)
     return render(
         request,
         "products/product_details.html",
-        {"product": product, "comment_form": comment_form, "discussions": page},
+        {
+            "product": product,
+            "comment_form": comment_form,
+            "discussions": page,
+            "comment_page": page.number,
+        },
     )
 
 
@@ -68,7 +82,24 @@ def comment_replies(request, product_id, root_id):
         .select_related("user", "parent__user")
         .order_by("created_at", "pk")
     )
-    return render(request, "products/_comment_replies.html", {"replies": replies})
+    for reply in replies:
+        reply.can_delete = _can_delete_comment(request.user, reply)
+    return render(
+        request,
+        "products/_comment_replies.html",
+        {"replies": replies, "comment_page": _comment_page(request)},
+    )
+
+
+def _comment_page(request):
+    page = request.GET.get("page", "1")
+    return page if page.isdecimal() else "1"
+
+
+def _discussion_redirect(request, product_id, root_id=None):
+    url = reverse("products:product_details", args=[product_id])
+    anchor = f"thread-{root_id}" if root_id else "comments"
+    return redirect(f"{url}?page={_comment_page(request)}#{anchor}")
 
 
 @require_POST
@@ -85,14 +116,32 @@ def create_comment(request, product_id):
             form.add_error(None, "Could not post. Refresh the discussion and try again.")
         else:
             messages.success(request, "Comment posted.")
-            url = reverse("products:product_details", args=[product.pk])
             if comment.root_id:
-                page = request.GET.get("page", "1")
-                page = page if page.isdecimal() else "1"
-                return redirect(f"{url}?page={page}#thread-{comment.root_id}")
-            return redirect(url + "#comments")
+                return _discussion_redirect(request, product.pk, comment.root_id)
+            return redirect(reverse("products:product_details", args=[product.pk]) + "#comments")
 
     return _render_product_details(request, product, form)
+
+
+@require_POST
+@login_required
+def delete_comment(request, product_id, comment_id):
+    try:
+        with transaction.atomic():
+            comment = get_object_or_404(
+                ProductComment, pk=comment_id, product_id=product_id
+            )
+            if not _can_delete_comment(request.user, comment):
+                raise PermissionDenied
+            root_id = comment.root_id
+            # Delete this branch only. Sibling replies share the same root.
+            comment.delete()
+    except DatabaseError:
+        messages.error(request, "Could not delete the comment. Please try again.")
+        return _discussion_redirect(request, product_id)
+
+    messages.success(request, "Comment and its replies deleted.")
+    return _discussion_redirect(request, product_id, root_id)
 
 
 @require_http_methods(["GET", "POST"])

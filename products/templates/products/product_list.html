@@ -89,7 +89,7 @@
                     <div class="mt-auto pt-5">
                         <div class="relative z-20 flex gap-2 border-t border-slate-100 pt-4">
                             <a href="{% url 'products:product_update' product.pk %}" class="flex-1 rounded-lg bg-indigo-600 px-3 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">Edit<span class="sr-only"> {{ product.title }}</span></a>
-                            <form method="post" action="{% url 'products:product_delete' product.pk %}" onsubmit="return confirm('Delete this product? This action cannot be undone.');" class="flex-1">
+                            <form method="post" action="{% url 'products:product_delete' product.pk %}" onsubmit="return confirm('Permanently delete this product and all its comments and replies? This cannot be undone.');" class="flex-1">
                                 {% csrf_token %}
                                 <button type="submit" class="w-full cursor-pointer rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">Delete<span class="sr-only"> {{ product.title }}</span></button>
                             </form>

@@ -11,4 +11,12 @@
     <button type="button" data-reply="{{ comment.pk }}" data-author="{{ comment.user.username }}"
             class="mt-2 cursor-pointer text-sm font-semibold text-indigo-700 hover:underline">Reply</button>
     {% endif %}
+    {% if comment.can_delete %}
+    <form method="post" class="ml-3 inline"
+          action="{% url 'products:comment_delete' comment.product_id comment.pk %}?page={{ comment_page }}"
+          onsubmit="return confirm('Permanently delete this comment and all replies beneath it, including replies from other users? This cannot be undone.');">
+        {% csrf_token %}
+        <button type="submit" class="cursor-pointer text-sm font-semibold text-rose-700 hover:underline">Delete</button>
+    </form>
+    {% endif %}
 </article>

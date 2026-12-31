@@ -12,6 +12,11 @@ urlpatterns=[
         views.comment_replies,
         name="comment_replies",
     ),
+    path(
+        "<int:product_id>/comments/<int:comment_id>/delete/",
+        views.delete_comment,
+        name="comment_delete",
+    ),
     path("<int:product_id>/update/", views.update_product_details, name="product_update"),
     path("<int:product_id>/delete/", views.delete_product, name="product_delete"),
 ]

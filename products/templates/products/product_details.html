@@ -81,7 +81,7 @@
             <div id="thread-{{ comment.pk }}" class="pb-3">
                 {% include "products/_comment.html" %}
                 {% if comment.reply_count %}
-                <details data-url="{% url 'products:comment_replies' product.pk comment.pk %}">
+                <details data-url="{% url 'products:comment_replies' product.pk comment.pk %}?page={{ comment_page }}">
                     <summary class="cursor-pointer text-sm font-semibold text-indigo-700">
                         View {{ comment.reply_count }} repl{{ comment.reply_count|pluralize:"y,ies" }}
                     </summary>
